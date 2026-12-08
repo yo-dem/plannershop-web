@@ -8,6 +8,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatInput } from '@angular/material/input';
 import { MatProgressBar } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
+import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { AuthService } from '../../core/auth/auth.service';
@@ -53,6 +54,7 @@ export class CustomerDialog implements OnInit {
   private readonly notifications = inject(Notifications);
   private readonly confirm = inject(Confirm);
   protected readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   /** Customer to edit; null for a new customer. */
   protected readonly id = inject<number | null>(MAT_DIALOG_DATA);
 
@@ -163,6 +165,12 @@ export class CustomerDialog implements OnInit {
     } catch (err) {
       this.notifications.error(errorMessage(err));
     }
+  }
+
+  /** Closes the form and opens the sales of this customer, or a new sale for them. */
+  protected goToSales(newSale: boolean): void {
+    this.ref.close();
+    this.router.navigate(newSale ? ['/sales/new'] : ['/sales'], { queryParams: { customerId: this.id } });
   }
 
   /** Error message below the field (form or server validation). */

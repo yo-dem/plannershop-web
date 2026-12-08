@@ -33,6 +33,11 @@ public class ItemPrices {
         return new ItemPrices(req.vatRate(), p.net(), p.gross(), req.salePrice());
     }
 
+    /** Copy of these prices, e.g. the snapshot stored in a sale line. */
+    public ItemPrices copy() {
+        return new ItemPrices(vatRate, netPrice, grossPrice, salePrice);
+    }
+
     public BigDecimal getVatRate() {
         return vatRate;
     }

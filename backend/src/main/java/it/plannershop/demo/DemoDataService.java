@@ -2,9 +2,11 @@ package it.plannershop.demo;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
+import java.util.function.Function;
 
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -13,11 +15,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import it.plannershop.common.ApiException;
 import it.plannershop.common.AppProperties;
+import it.plannershop.customer.CustomerDtos.CustomerDto;
 import it.plannershop.customer.CustomerRepository;
 import it.plannershop.customer.CustomerService;
+import it.plannershop.product.ProductDtos.ProductDto;
 import it.plannershop.product.ProductRepository;
-import it.plannershop.security.CurrentUser;
 import it.plannershop.product.ProductService;
+import it.plannershop.sale.SaleService;
+import it.plannershop.security.CurrentUser;
+import it.plannershop.serviceitem.ServiceItemDtos.ServiceItemDto;
 import it.plannershop.serviceitem.ServiceItemRepository;
 import it.plannershop.serviceitem.ServiceItemService;
 import it.plannershop.supplier.SupplierRepository;
@@ -46,7 +52,8 @@ public class DemoDataService {
      * Tables emptied by the reset, children first. Every new table with data of
      * the business (sales, appointments, ...) must be added here.
      */
-    private static final List<String> RESET_TABLES = List.of("customer", "supplier", "product", "service_item");
+    private static final List<String> RESET_TABLES = List.of(
+            "sale_line", "sale", "customer", "supplier", "product", "service_item");
 
     private final AppProperties app;
     private final JsonMapper json;
@@ -59,6 +66,7 @@ public class DemoDataService {
     private final SupplierService suppliers;
     private final ProductService products;
     private final ServiceItemService services;
+    private final SaleService sales;
     private final TenantRepository tenants;
     private final JdbcTemplate jdbc;
 
@@ -66,7 +74,7 @@ public class DemoDataService {
             CustomerRepository customerRepository, SupplierRepository supplierRepository,
             ProductRepository productRepository, ServiceItemRepository serviceRepository,
             CustomerService customers, SupplierService suppliers, ProductService products,
-            ServiceItemService services) {
+            ServiceItemService services, SaleService sales) {
         this.app = app;
         this.json = json;
         this.validator = validator;
@@ -80,10 +88,11 @@ public class DemoDataService {
         this.suppliers = suppliers;
         this.products = products;
         this.services = services;
+        this.sales = sales;
     }
 
     /** Numbers of records created by the import. */
-    public record ImportResult(int customers, int suppliers, int products, int services) {
+    public record ImportResult(int customers, int suppliers, int products, int services, int sales) {
     }
 
     /**
@@ -111,9 +120,9 @@ public class DemoDataService {
     }
 
     /**
-     * Permanently deletes customers, suppliers, products and services of the
-     * current business (also the soft-deleted ones) and loads the demo data, all
-     * or nothing. Users are not touched.
+     * Permanently deletes sales, customers, suppliers, products and services of
+     * the current business (also the soft-deleted ones) and loads the demo data,
+     * all or nothing. Users and settings are not touched.
      *
      * @param confirmName name of the business typed by the user, as confirmation
      */
@@ -135,12 +144,14 @@ public class DemoDataService {
 
     private ImportResult loadData() {
         DemoData data = read();
-        create(data.customers(), customers::create);
+        List<CustomerDto> c = create(data.customers(), customers::create);
         create(data.suppliers(), suppliers::create);
-        create(data.products(), products::create);
-        create(data.services(), services::create);
-        return new ImportResult(data.customers().size(), data.suppliers().size(),
-                data.products().size(), data.services().size());
+        List<ProductDto> p = create(data.products(), products::create);
+        List<ServiceItemDto> s = create(data.services(), services::create);
+        // Past sales, so that lists and statistics have something to show.
+        var requests = DemoSales.generate(c, p, s, Instant.now());
+        requests.forEach(r -> sales.create(r.request(), r.soldAt()));
+        return new ImportResult(c.size(), data.suppliers().size(), p.size(), s.size(), requests.size());
     }
 
     private boolean isEmpty() {
@@ -157,13 +168,15 @@ public class DemoDataService {
     }
 
     /** Validates every request like the controllers do: an invalid file is a bug, not a user error. */
-    private <T> void create(List<T> requests, Consumer<T> creator) {
+    private <T, R> List<R> create(List<T> requests, Function<T, R> creator) {
+        List<R> created = new ArrayList<>();
         for (T request : requests) {
             Set<ConstraintViolation<T>> violations = validator.validate(request);
             if (!violations.isEmpty()) {
                 throw new IllegalStateException("Invalid demo data " + request + ": " + violations);
             }
-            creator.accept(request);
+            created.add(creator.apply(request));
         }
+        return created;
     }
 }

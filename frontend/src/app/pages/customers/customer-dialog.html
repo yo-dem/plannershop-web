@@ -16,6 +16,17 @@
       <app-notice type="error">{{ e }}</app-notice>
     }
 
+    @if (id !== null) {
+      <div class="sales-links">
+        <button matButton="tonal" type="button" (click)="goToSales(true)">
+          <mat-icon>add_shopping_cart</mat-icon> <ng-container i18n="@@sales.new">New sale</ng-container>
+        </button>
+        <button matButton type="button" (click)="goToSales(false)">
+          <mat-icon>receipt_long</mat-icon> <ng-container i18n="@@customers.sales">Sales</ng-container>
+        </button>
+      </div>
+    }
+
     <div class="form" [class.loading-dim]="loading()">
       <div class="form-row">
         <mat-form-field>

@@ -60,6 +60,7 @@ export class App {
         { label: $localize`:@@nav.suppliers:Suppliers`, icon: 'local_shipping', link: '/suppliers' },
         { label: $localize`:@@nav.products:Products`, icon: 'inventory_2', link: '/products' },
         { label: $localize`:@@nav.services:Services`, icon: 'content_cut', link: '/services' },
+        { label: $localize`:@@nav.sales:Sales`, icon: 'point_of_sale', link: '/sales' },
       );
     }
     if (this.auth.hasRole('ADMIN')) {

@@ -1,0 +1,70 @@
+<h2 mat-dialog-title>
+  @if (sale(); as s) {
+    <ng-container i18n="@@sales.detailTitle">Sale of {{ s.soldAt | date: 'medium' // i18n(ph="date") }}</ng-container>
+  } @else {
+    <ng-container i18n="@@sales.sale">Sale</ng-container>
+  }
+</h2>
+
+<mat-dialog-content>
+  @if (loading()) {
+    <mat-progress-bar mode="indeterminate" class="loading-bar" />
+  }
+  @if (error(); as e) {
+    <app-notice type="error">{{ e }}</app-notice>
+  }
+
+  @if (sale(); as s) {
+    <p class="customer">
+      <mat-icon aria-hidden="true">person</mat-icon>
+      <strong>{{ s.customerName }}</strong>
+    </p>
+
+    <table class="lines">
+      <thead>
+        <tr>
+          <th i18n="@@sales.item">Item</th>
+          <th class="number" i18n="@@sales.quantityShort">Qty</th>
+          <th class="number hide-mobile" i18n="@@sales.unitPrice">Unit price</th>
+          <th class="number hide-mobile" i18n="@@sales.discount">Discount</th>
+          <th class="number" i18n="@@sales.amount">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (l of s.lines; track l.position) {
+          <tr>
+            <td>
+              <mat-icon class="kind" aria-hidden="true">{{ l.kind === 'PRODUCT' ? 'inventory_2' : 'content_cut' }}</mat-icon>
+              {{ l.description }}
+            </td>
+            <td class="number">{{ l.quantity }}</td>
+            <td class="number hide-mobile">{{ l.salePrice | currency: 'EUR' }}</td>
+            <td class="number hide-mobile">
+              @if (l.discountPercent > 0) {
+                −{{ l.discountPercent | number: '1.0-2' }}%
+              }
+            </td>
+            <td class="number">{{ l.amountPaid | currency: 'EUR' }}</td>
+          </tr>
+        }
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2" class="mobile-total-label" i18n="@@sales.total">Total</td>
+          <td colspan="2" class="hide-mobile"></td>
+          <td class="number total">{{ s.total | currency: 'EUR' }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions>
+  @if (sale()) {
+    <button matButton type="button" class="delete-button" (click)="cancelSale()" [disabled]="cancelling()">
+      <mat-icon>undo</mat-icon> <ng-container i18n="@@sales.cancelConfirm">Cancel the sale</ng-container>
+    </button>
+  }
+  <span class="spacer"></span>
+  <button matButton="filled" type="button" mat-dialog-close i18n="@@common.close">Close</button>
+</mat-dialog-actions>

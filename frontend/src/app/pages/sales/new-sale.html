@@ -1,0 +1,177 @@
+<div class="page-header">
+  <h2 i18n="@@sales.newTitle">New sale</h2>
+</div>
+
+@if (error(); as e) {
+  <app-notice type="error">{{ e }}</app-notice>
+}
+
+<!-- 1. Customer -->
+<section class="panel">
+  <h3><mat-icon aria-hidden="true">person</mat-icon> <ng-container i18n="@@sales.customer">Customer</ng-container></h3>
+  <mat-form-field class="wide">
+    <mat-label i18n="@@sales.searchCustomer">Search customer by name</mat-label>
+    <input matInput id="customer" [formControl]="customerControl" [matAutocomplete]="customers" autocomplete="off" />
+    @if (customer()) {
+      <mat-icon matSuffix class="chosen">check_circle</mat-icon>
+    }
+    @if (submitted() && !customer()) {
+      <mat-hint class="error-hint" i18n="@@sales.chooseCustomer">Choose a customer from the list</mat-hint>
+    }
+  </mat-form-field>
+  <mat-autocomplete #customers="matAutocomplete" [displayWith]="customerName" (optionSelected)="customerSelected($event)">
+    @for (c of customerOptions.value()?.items ?? []; track c.id) {
+      <mat-option [value]="c">
+        {{ c.firstName }} {{ c.lastName }}
+        @if (c.phone) {
+          <span class="text-secondary"> · {{ c.phone }}</span>
+        }
+      </mat-option>
+    }
+  </mat-autocomplete>
+</section>
+
+<!-- 2. Products and services -->
+<section class="panel">
+  <h3><mat-icon aria-hidden="true">shopping_cart</mat-icon> <ng-container i18n="@@sales.items">Products and services</ng-container></h3>
+
+  <div class="picker">
+    <mat-button-toggle-group [value]="kind()" (change)="setKind($event.value)" hideSingleSelectionIndicator
+                             aria-label="Kind of item" i18n-aria-label="@@sales.kind">
+      <mat-button-toggle value="SERVICE">
+        <mat-icon>content_cut</mat-icon> <ng-container i18n="@@sales.services">Services</ng-container>
+      </mat-button-toggle>
+      <mat-button-toggle value="PRODUCT">
+        <mat-icon>inventory_2</mat-icon> <ng-container i18n="@@sales.products">Products</ng-container>
+      </mat-button-toggle>
+    </mat-button-toggle-group>
+
+    <mat-form-field class="item-search">
+      <mat-icon matPrefix>add</mat-icon>
+      <mat-label>
+        @if (kind() === 'PRODUCT') {
+          <ng-container i18n="@@sales.addProduct">Add product (only those in stock)</ng-container>
+        } @else {
+          <ng-container i18n="@@sales.addService">Add service</ng-container>
+        }
+      </mat-label>
+      <input matInput id="item" [formControl]="itemControl" [matAutocomplete]="itemsAuto" autocomplete="off" />
+    </mat-form-field>
+    <mat-autocomplete #itemsAuto="matAutocomplete" [displayWith]="noText" (optionSelected)="itemSelected($event)">
+      @if (kind() === 'PRODUCT') {
+        @for (p of productOptions.value()?.items ?? []; track p.id) {
+          <mat-option [value]="p">
+            <strong>{{ p.brand }}</strong> {{ p.description }}
+            <span class="text-secondary"> · {{ p.salePrice | currency: 'EUR' }} · </span>
+            <span class="text-secondary" i18n="@@sales.inStock">{{ p.quantity // i18n(ph="count") }} in stock</span>
+          </mat-option>
+        }
+      } @else {
+        @for (s of serviceOptions.value()?.items ?? []; track s.id) {
+          <mat-option [value]="s">
+            {{ s.name }} <span class="text-secondary"> · {{ s.salePrice | currency: 'EUR' }}</span>
+          </mat-option>
+        }
+      }
+    </mat-autocomplete>
+  </div>
+
+  @if (!items().length) {
+    <p class="empty" [class.error-text]="submitted()" i18n="@@sales.cartEmpty">The cart is empty: search a service or a product above.</p>
+  }
+
+  <div class="cart">
+    @for (item of items(); track item.kind + item.itemId; let i = $index) {
+      <div class="line" [formGroup]="lines.at(i)">
+        <div class="item">
+          <mat-icon aria-hidden="true">{{ item.kind === 'PRODUCT' ? 'inventory_2' : 'content_cut' }}</mat-icon>
+          <div>
+            <div class="description">{{ item.description }}</div>
+            <div class="text-secondary unit">
+              <ng-container i18n="@@sales.each">{{ item.salePriceCents / 100 | currency: 'EUR' // i18n(ph="price") }} each</ng-container>
+              @if (item.stock !== null) {
+                · <ng-container i18n="@@sales.inStock">{{ item.stock // i18n(ph="count") }} in stock</ng-container>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="fields">
+          <mat-form-field class="quantity">
+            <mat-label i18n="@@sales.quantityShort">Qty</mat-label>
+            <input matInput type="number" min="1" [max]="item.stock ?? 10000" step="1" formControlName="quantity" />
+            <mat-error>{{ lineError(i, 'quantity') }}</mat-error>
+          </mat-form-field>
+
+          <mat-form-field class="mode">
+            <mat-label i18n="@@sales.priceMode">Price</mat-label>
+            <mat-select formControlName="mode" (selectionChange)="modeChanged(i, $event.value)">
+              <mat-option value="discount" i18n="@@sales.modeDiscount">Discount %</mat-option>
+              <mat-option value="price" i18n="@@sales.modePrice">Final price</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          @if (lines.at(i).controls.mode.value === 'discount') {
+            <mat-form-field class="value">
+              <mat-label i18n="@@sales.discount">Discount</mat-label>
+              <input matInput inputmode="decimal" formControlName="discount" placeholder="0" autocomplete="off" />
+              <span matTextSuffix>%</span>
+              <mat-error>{{ lineError(i, 'discount') }}</mat-error>
+            </mat-form-field>
+          } @else {
+            <mat-form-field class="value">
+              <mat-label i18n="@@sales.finalPrice">Final price</mat-label>
+              <input matInput inputmode="decimal" formControlName="price" autocomplete="off" />
+              <span matTextSuffix>€</span>
+              <mat-error>{{ lineError(i, 'price') }}</mat-error>
+            </mat-form-field>
+          }
+
+          <div class="amount">
+            @if (amounts()[i]; as a) {
+              @if (a.paid !== null) {
+                @if (a.paid < a.list) {
+                  <s class="text-secondary">{{ a.list / 100 | currency: 'EUR' }}</s>
+                }
+                <strong>{{ a.paid / 100 | currency: 'EUR' }}</strong>
+              } @else {
+                <span class="text-secondary">—</span>
+              }
+            }
+          </div>
+
+          <button matIconButton type="button" class="remove" (click)="remove(i)"
+                  matTooltip="Remove" i18n-matTooltip="@@sales.remove" aria-label="Remove" i18n-aria-label="@@sales.remove">
+            <mat-icon>delete</mat-icon>
+          </button>
+        </div>
+      </div>
+    }
+  </div>
+</section>
+
+<!-- 3. Total and confirmation -->
+<section class="panel summary">
+  <dl>
+    @if (totals().discount > 0) {
+      <dt i18n="@@sales.listTotal">Price list</dt>
+      <dd>{{ totals().list / 100 | currency: 'EUR' }}</dd>
+      <dt i18n="@@sales.discountTotal">Discount</dt>
+      <dd>−{{ totals().discount / 100 | currency: 'EUR' }}</dd>
+    }
+    <dt class="total" i18n="@@sales.total">Total</dt>
+    <dd class="total">
+      @if (totals().paid !== null) {
+        {{ totals().paid! / 100 | currency: 'EUR' }}
+      } @else {
+        —
+      }
+    </dd>
+  </dl>
+  <div class="actions">
+    <a matButton routerLink="/sales" i18n="@@common.cancel">Cancel</a>
+    <button matButton="filled" type="button" (click)="save()" [disabled]="sending()">
+      <mat-icon>check</mat-icon> <ng-container i18n="@@sales.confirm">Register sale</ng-container>
+    </button>
+  </div>
+</section>

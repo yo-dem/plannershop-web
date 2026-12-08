@@ -43,14 +43,17 @@ export function cents(text: string): number | null {
   return Number(integer) * 100 + Number(decimals.padEnd(2, '0'));
 }
 
-/** VAT rate typed by the user ("22", "22,5") in hundredths of a point (2200, 2250); null if not valid. */
-export function vatRateHundredths(text: string): number | null {
+/** Percentage typed by the user ("22", "22,5", "10%") in hundredths of a point (2200, 2250); null if not 0–100. */
+export function percentHundredths(text: string): number | null {
   const t = text.replace(/[%\s]/g, '');
   if (!/^\d{1,3}([.,]\d{1,2})?$/.test(t)) return null;
   const [integer, decimals = ''] = t.split(/[.,]/);
   const value = Number(integer) * 100 + Number(decimals.padEnd(2, '0'));
   return value <= 10000 ? value : null;
 }
+
+/** VAT rate typed by the user ("22", "22,5") in hundredths of a point (2200, 2250); null if not valid. */
+export const vatRateHundredths = percentHundredths;
 
 /** gross = net × (1 + rate/100), rounded up to the cent. */
 export function grossFromNet(net: number, vatRate: number): number {

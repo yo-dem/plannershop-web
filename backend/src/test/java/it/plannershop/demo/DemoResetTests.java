@@ -49,6 +49,7 @@ class DemoResetTests extends AbstractTenantTest {
 
         // Also the soft-deleted rows are gone: only the demo data remain.
         assertThat(customerRows(name)).isEqualTo(36);
+        call(get("/api/sales"), admin).andExpect(jsonPath("$.total").value(40));
         call(get("/api/customers?q=Cliente"), admin).andExpect(jsonPath("$.total").value(0));
         // Other businesses are untouched.
         call(get("/api/customers"), otherTenantAdmin).andExpect(jsonPath("$.total").value(1));

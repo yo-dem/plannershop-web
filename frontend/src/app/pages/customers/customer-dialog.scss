@@ -3,3 +3,10 @@
   grid-template-columns: 8rem 1fr;
   gap: 0.875rem 0.75rem;
 }
+
+.sales-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}

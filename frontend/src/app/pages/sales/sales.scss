@@ -1,0 +1,54 @@
+:host {
+  display: block;
+  max-width: 64rem;
+  margin: 0 auto;
+}
+
+.customer-filter {
+  display: block;
+  margin-bottom: 1rem;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+
+  .search {
+    flex: 1 1 16rem;
+    margin-bottom: 0;
+  }
+
+  .date {
+    flex: 1 1 8rem;
+    max-width: 12rem;
+  }
+}
+
+.number {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.items,
+.summary-mobile {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* On smartphones the items column is hidden: the summary goes under the customer. */
+.summary-mobile {
+  font: var(--mat-sys-body-small);
+
+  @media (min-width: 641px) {
+    display: none;
+  }
+}

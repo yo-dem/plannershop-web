@@ -69,7 +69,7 @@ export class Home {
 
   private loaded(r: DemoDataResult): void {
     this.notifications.success(
-      $localize`:@@demo.loaded:Loaded ${r.customers}:customers: customers, ${r.suppliers}:suppliers: suppliers, ${r.products}:products: products and ${r.services}:services: services`,
+      $localize`:@@demo.loaded:Loaded ${r.customers}:customers: customers, ${r.suppliers}:suppliers: suppliers, ${r.products}:products: products, ${r.services}:services: services and ${r.sales}:sales: sales`,
     );
   }
 }

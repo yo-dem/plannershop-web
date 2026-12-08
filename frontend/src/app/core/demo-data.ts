@@ -18,6 +18,7 @@ export interface DemoDataResult {
   suppliers: number;
   products: number;
   services: number;
+  sales: number;
 }
 
 /** Demo data for an empty business (ADMIN only). */

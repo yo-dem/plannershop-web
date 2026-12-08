@@ -57,6 +57,18 @@ export const routes: Routes = [
         title: title($localize`:@@title.services:Services`),
       },
       {
+        path: 'sales',
+        canActivate: [roleGuard('ADMIN', 'OPERATOR')],
+        loadComponent: () => import('./pages/sales/sales').then((m) => m.Sales),
+        title: title($localize`:@@title.sales:Sales`),
+      },
+      {
+        path: 'sales/new',
+        canActivate: [roleGuard('ADMIN', 'OPERATOR')],
+        loadComponent: () => import('./pages/sales/new-sale').then((m) => m.NewSale),
+        title: title($localize`:@@title.newSale:New sale`),
+      },
+      {
         path: 'settings',
         canActivate: [roleGuard('ADMIN')],
         loadComponent: () => import('./pages/settings/settings').then((m) => m.Settings),

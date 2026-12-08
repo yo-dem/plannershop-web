@@ -28,7 +28,7 @@ interface ResetDemoData {
         <app-notice type="error">{{ e }}</app-notice>
       }
       <p i18n="@@demo.resetWarning">
-        <strong>All</strong> the customers, suppliers, products and services of the business will be permanently
+        <strong>All</strong> the sales, customers, suppliers, products and services of the business will be permanently
         deleted and replaced by the demo data. Users are not changed. This cannot be undone.
       </p>
       <p i18n="@@demo.resetTypeName">To confirm, type the name of the business: <strong>{{ data.tenantName // i18n(ph="name") }}</strong></p>

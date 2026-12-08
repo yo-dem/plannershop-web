@@ -22,7 +22,8 @@ class DemoDataTests extends AbstractTenantTest {
                 .andExpect(jsonPath("$.customers").value(36))
                 .andExpect(jsonPath("$.suppliers").value(4))
                 .andExpect(jsonPath("$.products").value(10))
-                .andExpect(jsonPath("$.services").value(10));
+                .andExpect(jsonPath("$.services").value(10))
+                .andExpect(jsonPath("$.sales").value(40));
 
         call(get("/api/customers"), admin).andExpect(jsonPath("$.total").value(36));
         call(get("/api/products?sort=stockDate"), admin)
@@ -31,6 +32,7 @@ class DemoDataTests extends AbstractTenantTest {
                 .andExpect(jsonPath("$.items[0].grossPrice").value(21.96));
         call(get("/api/suppliers"), admin).andExpect(jsonPath("$.total").value(4));
         call(get("/api/services"), admin).andExpect(jsonPath("$.total").value(10));
+        call(get("/api/sales"), admin).andExpect(jsonPath("$.total").value(40));
 
         // Not a second time: the business is no longer empty.
         call(get(URL), admin).andExpect(jsonPath("$.available").value(false));

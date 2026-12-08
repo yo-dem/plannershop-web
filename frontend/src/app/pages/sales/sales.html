@@ -1,0 +1,100 @@
+<div class="page-header">
+  <h2 i18n="@@sales.title">Sales</h2>
+  <div class="page-actions">
+    <a matButton="filled" routerLink="/sales/new" [queryParams]="customerId() ? { customerId: customerId() } : {}">
+      <mat-icon>add_shopping_cart</mat-icon> <ng-container i18n="@@sales.new">New sale</ng-container>
+    </a>
+  </div>
+</div>
+
+@if (customerId()) {
+  <mat-chip-set class="customer-filter">
+    <mat-chip (removed)="removeCustomerFilter()" highlighted>
+      <mat-icon matChipAvatar>person</mat-icon>
+      @if (customer.value(); as c) {
+        {{ c.firstName }} {{ c.lastName }}
+      } @else {
+        <ng-container i18n="@@sales.oneCustomer">One customer</ng-container>
+      }
+      <button matChipRemove aria-label="Show all customers" i18n-aria-label="@@sales.allCustomers">
+        <mat-icon>cancel</mat-icon>
+      </button>
+    </mat-chip>
+  </mat-chip-set>
+}
+
+<div class="filters">
+  @if (!customerId()) {
+    <mat-form-field class="search">
+      <mat-icon matPrefix>search</mat-icon>
+      <mat-label i18n="@@sales.search">Search customer</mat-label>
+      <input matInput type="search" [value]="list.text()" (input)="list.search($any($event.target).value)" />
+    </mat-form-field>
+  }
+  <mat-form-field class="date">
+    <mat-label i18n="@@sales.from">From</mat-label>
+    <input matInput type="date" [value]="from()" [max]="to() || null" (change)="setPeriod('from', $any($event.target).value)" />
+  </mat-form-field>
+  <mat-form-field class="date">
+    <mat-label i18n="@@sales.to">To</mat-label>
+    <input matInput type="date" [value]="to()" [min]="from() || null" (change)="setPeriod('to', $any($event.target).value)" />
+  </mat-form-field>
+  @if (from() || to()) {
+    <button matIconButton (click)="clearPeriod()" matTooltip="All dates" i18n-matTooltip="@@sales.allDates"
+            aria-label="All dates" i18n-aria-label="@@sales.allDates">
+      <mat-icon>event_busy</mat-icon>
+    </button>
+  }
+</div>
+
+@if (data.error(); as e) {
+  <app-notice type="error" i18n="@@sales.loadError">Unable to load the sales.</app-notice>
+}
+
+<div class="table-card">
+  @if (data.isLoading()) {
+    <mat-progress-bar mode="indeterminate" />
+  }
+  <table mat-table [dataSource]="items()" matSort matSortActive="soldAt" matSortDirection="desc"
+         (matSortChange)="list.sortBy($event)">
+    <ng-container matColumnDef="soldAt">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header class="hide-mobile" i18n="@@sales.date">Date</th>
+      <td mat-cell *matCellDef="let s" class="nowrap hide-mobile">{{ s.soldAt | date: 'short' }}</td>
+    </ng-container>
+    <ng-container matColumnDef="customerName">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header i18n="@@sales.customer">Customer</th>
+      <td mat-cell *matCellDef="let s">
+        {{ s.customerName }}
+        <div class="summary-mobile text-secondary">{{ s.soldAt | date: 'short' }}</div>
+        <div class="summary-mobile text-secondary">{{ summary(s) }}</div>
+      </td>
+    </ng-container>
+    <ng-container matColumnDef="items">
+      <th mat-header-cell *matHeaderCellDef class="hide-mobile" i18n="@@sales.items">Products and services</th>
+      <td mat-cell *matCellDef="let s" class="hide-mobile"><div class="items">{{ summary(s) }}</div></td>
+    </ng-container>
+    <ng-container matColumnDef="total">
+      <th mat-header-cell *matHeaderCellDef mat-sort-header arrowPosition="before" class="number"
+          i18n="@@sales.total">Total</th>
+      <td mat-cell *matCellDef="let s" class="number">{{ s.total | currency: 'EUR' }}</td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns"></tr>
+    <tr mat-row *matRowDef="let s; columns: columns" class="clickable"
+        [class.highlighted]="s.id === list.highlighted()"
+        (click)="open(s)" (keydown.enter)="open(s)" tabindex="0"></tr>
+    <tr *matNoDataRow>
+      <td class="empty" [attr.colspan]="columns.length">
+        @if (!data.isLoading()) {
+          @if (list.text() || from() || to()) {
+            <ng-container i18n="@@sales.noResults">No sale found with these filters.</ng-container>
+          } @else {
+            <ng-container i18n="@@sales.empty">No sales yet. Register one with "New sale".</ng-container>
+          }
+        }
+      </td>
+    </tr>
+  </table>
+  <mat-paginator [length]="total()" [pageIndex]="list.page()" [pageSize]="list.pageSize()"
+                 [pageSizeOptions]="[20, 50, 100]" (page)="list.changePage($event)" />
+</div>

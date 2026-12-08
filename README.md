@@ -22,11 +22,12 @@ attività da parte del SUPERADMIN, modalità di installazione `cloud` e `local`,
 password da riga di comando, **clienti** (elenco con ricerca, ordinamento e paginazione,
 inserimento, modifica, eliminazione solo per l'ADMIN, compleanni del mese con avviso in alto),
 **fornitori** (IBAN verificato), **prodotti** (giacenza evidenziata, filtro "solo disponibili")
-e **servizi**, con calcolo del prezzo netto o IVA inclusa, **impostazioni** dell'attività
+e **servizi**, con calcolo del prezzo netto o IVA inclusa, **vendite** (carrello con sconto o
+prezzo finale, scarico e ripristino del magazzino, annullamento), **impostazioni** dell'attività
 (per ora le soglie rossa/arancione della giacenza), **dati demo** caricabili dall'ADMIN in
 un'attività vuota.
 
-Non ancora presenti: vendite, agenda, altre impostazioni (aspetto, agenda, email), email,
+Non ancora presenti: agenda, altre impostazioni (aspetto, agenda, email), email,
 statistiche (piano in `docs/SPECIFICA.md` §13). I dati del vecchio programma non vengono importati:
 per provare l'applicazione si usano i [dati demo](#dati-demo).
 
@@ -142,13 +143,13 @@ La password iniziale è sempre provvisoria. Dettagli in `docs/SPECIFICA.md` §4.
 ### Dati demo
 
 Dopo un'installazione pulita, l'ADMIN di un'attività ancora vuota trova nella Home il pulsante
-**Importa dati demo**: carica 36 clienti, 4 fornitori, 10 prodotti e 10 servizi di esempio (persone e
-aziende inventate). Il pulsante sparisce appena l'attività contiene dati. I dati sono in
+**Importa dati demo**: carica 36 clienti, 4 fornitori, 10 prodotti, 10 servizi e 40 vendite degli
+ultimi mesi (persone e aziende inventate). Il pulsante sparisce appena l'attività contiene dati. I dati sono in
 `backend/src/main/resources/demo/demo-data.json`: per cambiarli basta modificare quel file. Con
 `DEMO_DATA=false` la funzione è disattivata.
 
 Con `DEMO_RESET=true` l'ADMIN trova invece il pulsante **Ripristina dati demo**: cancella
-definitivamente clienti, fornitori, prodotti e servizi dell'attività (non gli utenti) e ricarica i
+definitivamente vendite, clienti, fornitori, prodotti e servizi dell'attività (non utenti e impostazioni) e ricarica i
 dati demo. Per confermare bisogna scrivere il nome dell'attività. **Solo per sviluppo e
 dimostrazioni, mai in produzione** (il valore predefinito è `false`). In sviluppo:
 
@@ -217,6 +218,7 @@ backend/
     customer/        clienti e compleanni
     supplier/        fornitori
     product/         prodotti e magazzino
+    sale/            vendite (testata e righe), scarico e ripristino della giacenza
     serviceitem/     servizi (ServiceItem, per non confonderlo con @Service di Spring)
     platform/        gestione attività (SUPERADMIN) — modalità cloud
     local/           creazione dell'attività al primo avvio — modalità local
@@ -233,7 +235,7 @@ frontend/
   src/app/core/      sessione, interceptor del token, guard, servizi API, prezzi, elenchi, lingua
   src/app/core/ui/   componenti comuni: avvisi, notifiche, conferme, paginatore, campi prezzo
   src/app/pages/     pagine (login, home, change-password, customers, suppliers, products,
-                     services, settings, platform)
+                     services, sales, settings, platform)
   src/locale/        messages.json (testi inglesi estratti), messages.it.json (traduzione)
   scripts/           check-translations.mjs (usato da npm run i18n)
   proxy.conf.json    /api → localhost:8080 durante ng serve

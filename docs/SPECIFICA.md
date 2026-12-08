@@ -194,22 +194,24 @@ Oggi `TAcquisti` è una tabella piatta: le righe di una stessa sessione sono rag
 | Campo | Tipo | Note |
 |---|---|---|
 | customer_id | FK customer | |
+| customer_name | text | **Snapshot** "nome cognome" al momento della vendita (resta visibile anche se il cliente viene eliminato) |
 | sold_at | timestamptz | Momento della vendita |
 | deleted_at, deleted_by | | Annullamento = soft delete (oggi `ISDELETED = 'TRUE'`), vedi §6.0 |
 | created_by | FK app_user | Chi l'ha registrata |
-| total | numeric(12,2) | Somma delle righe (denormalizzato) |
+| total | numeric(14,2) | Somma delle righe (denormalizzato) |
 
 **`sale_line`**
 
 | Campo | Tipo | Note |
 |---|---|---|
 | sale_id | FK | |
+| position | integer | Ordine della riga nella vendita, da 1 |
 | kind | `PRODUCT` \| `SERVICE` | |
 | product_id / service_item_id | FK nullable | Esattamente uno valorizzato |
 | description | text | **Snapshot**: marca + descrizione / nome al momento della vendita |
 | vat_rate, net_price, gross_price, sale_price | numeric | **Snapshot** dei prezzi al momento della vendita |
-| quantity | integer | Servizi: sempre 1 |
-| amount_paid | numeric(12,2) | Importo effettivo della riga |
+| quantity | integer | 1–10.000 (anche per i servizi: lo stesso servizio aggiunto due volte diventa quantità 2) |
+| amount_paid | numeric(14,2) | Importo effettivo della riga |
 | discount_percent | numeric(5,2) | Calcolato, vedi §7.2 |
 
 ### 6.7 Staff (nuovo)
@@ -273,11 +275,12 @@ La password SMTP è salvata **cifrata** (AES-GCM, chiave da variabile d'ambiente
 Flusso (oggi: `ProductPurchaseEditForm` / `ServicePurchaseEditForm`):
 
 1. Dalla scheda cliente si apre una nuova vendita.
+   Oppure da *Vendite → Nuova vendita*, scegliendo il cliente.
 2. Si aggiungono prodotti (solo con quantità > 0) e/o servizi al "carrello".
-3. Per ogni riga: quantità (servizi = 1) e **sconto %** *oppure* **prezzo personalizzato**:
-   - con sconto: `totale = round(sale_price × qnt × (1 − sconto/100), 2)`
+3. Per ogni riga: quantità (proposta 1) e **sconto %** *oppure* **prezzo finale** (prezzo personalizzato della riga):
+   - con sconto: `totale = round(sale_price × qnt × (1 − sconto/100), 2)` (arrotondamento al centesimo, metà per eccesso)
    - con prezzo personalizzato: `totale = prezzo personalizzato`
-4. Aggiungere più volte lo stesso articolo somma quantità e totali sulla stessa riga.
+4. Aggiungere più volte lo stesso articolo somma quantità e totali sulla stessa riga (nel carrello e, se arrivano righe doppie, anche nel backend).
 5. `discount_percent = (sale_price × qnt − totale) / (sale_price × qnt) × 100`, minimo 0.
 6. Alla conferma, **in un'unica transazione**: creazione testata + righe e scarico di magazzino (`quantity -= qnt`). Se la giacenza non basta → errore 409, nessuna modifica.
 7. **Annullamento** (soft delete): la vendita è esclusa da elenchi e statistiche e, **nella stessa transazione, la giacenza dei prodotti venduti viene ripristinata** (`quantity += qnt`; novità rispetto a oggi). Il ripristino avviene anche se nel frattempo il prodotto è stato eliminato.
@@ -352,7 +355,9 @@ Clienti (implementato): ricerca su nome e cognome in entrambi gli ordini, telefo
 
 Fornitori (implementati): ricerca su nome, indirizzo, telefono, email, IBAN (anche scritto con gli spazi) e note; ordinamento per `name` (predefinito), `createdAt`, `updatedAt`. Nome, indirizzo e telefono obbligatori; email e IBAN facoltativi ma verificati se presenti. Eliminazione consentita anche all'operatore.
 
-Dati demo (implementati): clienti, fornitori, prodotti e servizi di esempio, tutti inventati, in `backend/src/main/resources/demo/demo-data.json`. L'ADMIN li carica dalla Home solo se l'attività non ha ancora nessuno di questi dati, così non si mescolano mai con quelli veri. Passano per le stesse validazioni e lo stesso calcolo dei prezzi dell'inserimento manuale. `DEMO_DATA=false` li disattiva (per esempio in produzione). Con `DEMO_RESET=true` (predefinito `false`, solo sviluppo e dimostrazioni) l'ADMIN può anche ripristinare i dati demo: clienti, fornitori, prodotti e servizi dell'attività vengono cancellati definitivamente (anche quelli già eliminati), poi si caricano i dati demo, tutto in un'unica transazione; gli utenti non cambiano. Conferma scrivendo il nome dell'attività (maiuscole e spazi non contano). Ogni nuova tabella con dati dell'attività (vendite, agenda…) va aggiunta all'elenco delle tabelle svuotate.
+Dati demo (implementati): clienti, fornitori, prodotti e servizi di esempio, tutti inventati, più 40 vendite degli ultimi 4 mesi generate sempre uguali (con scarico del magazzino), in `backend/src/main/resources/demo/demo-data.json`. L'ADMIN li carica dalla Home solo se l'attività non ha ancora nessuno di questi dati, così non si mescolano mai con quelli veri. Passano per le stesse validazioni e lo stesso calcolo dei prezzi dell'inserimento manuale. `DEMO_DATA=false` li disattiva (per esempio in produzione). Con `DEMO_RESET=true` (predefinito `false`, solo sviluppo e dimostrazioni) l'ADMIN può anche ripristinare i dati demo: clienti, fornitori, prodotti e servizi dell'attività vengono cancellati definitivamente (anche quelli già eliminati), poi si caricano i dati demo, tutto in un'unica transazione; gli utenti non cambiano. Conferma scrivendo il nome dell'attività (maiuscole e spazi non contano). Ogni nuova tabella con dati dell'attività (vendite, agenda…) va aggiunta all'elenco delle tabelle svuotate.
+
+Vendite (implementate): elenco dalla più recente, ricerca sul nome del cliente, filtro per cliente e periodo, ordinamento `soldAt` (predefinito, decrescente), `total`, `customerName`. La registrazione scarica il magazzino con un'unica istruzione atomica per prodotto (`quantity >= qnt`), così due vendite contemporanee non usano gli stessi pezzi; la versione del prodotto cresce, quindi una scheda prodotto aperta prima della vendita non può sovrascrivere la nuova giacenza (`409`). Errori: cliente, prodotto o servizio inesistente o eliminato → `404`; giacenza insufficiente → `409` con il nome del prodotto e i pezzi disponibili; sconto e prezzo finale insieme → errore nel campo `lines[i].customPrice`. Una vendita annullata non si trova più (`404`).
 
 Prodotti e servizi (implementati): ricerca su marca e descrizione in entrambi gli ordini e note (prodotti), nome, descrizione e note (servizi); ordinamento predefinito per marca e descrizione / nome, poi `quantity`, `salePrice`, `stockDate` (prodotti), `createdAt`, `updatedAt`. `?available=true` restituisce solo i prodotti con quantità > 0. Data di carico assente in inserimento → oggi nel fuso dell'attività. Prezzi come §7.1. Eliminazione consentita anche all'operatore.
 
@@ -363,12 +368,11 @@ Prodotti e servizi (implementati): ricerca su marca e descrizione in entrambi gl
 | Clienti | `GET/POST /customers`, `GET/PUT /customers/{id}` | A, O |
 | | `DELETE /customers/{id}` | A |
 | | `GET /customers/birthdays?month=` (senza mese: mese corrente nel fuso dell'attività) | A, O |
-| | `GET /customers/{id}/sales` | A, O |
 | | `POST /customers/{id}/email` (multipart, locandina opzionale) | A, O |
 | Fornitori | CRUD `/suppliers` | A, O |
 | Prodotti | CRUD `/products`, `?available=true` | A, O |
 | Servizi | CRUD `/services` | A, O |
-| Vendite | `POST /sales`, `GET /sales/{id}`, `POST /sales/{id}/cancel` | A, O |
+| Vendite | `GET /sales?q=&customerId=&from=&to=` (date nel fuso dell'attività, estremi inclusi), `POST /sales`, `GET /sales/{id}`, `POST /sales/{id}/cancel` | A, O |
 | Appuntamenti | `GET /appointments?from=&to=`, CRUD, `PATCH /appointments/{id}/status` | A, O |
 | Staff | `GET /staff` | A, O |
 | | CRUD `/staff` | A |
@@ -389,7 +393,7 @@ Errori: `ProblemDetail` (RFC 9457) con `detail` ed eventuale `errors` (campo →
 
 - Layout responsive (desktop, tablet, smartphone); predisposizione PWA.
 - Menu delle sezioni in una barra laterale: sempre visibile sugli schermi larghi, sotto gli 840 px si apre con il pulsante ☰ e si chiude dopo la scelta.
-- Sezioni (rotte): Clienti `/customers`, Fornitori `/suppliers`, Prodotti `/products`, Servizi `/services`, Agenda, Statistiche*, Impostazioni* (*solo ADMIN); Attività `/platform` per il SUPERADMIN.
+- Sezioni (rotte): Clienti `/customers`, Fornitori `/suppliers`, Prodotti `/products`, Servizi `/services`, Vendite `/sales` (nuova vendita `/sales/new?customerId=`), Agenda, Statistiche*, Impostazioni* `/settings` (*solo ADMIN); Attività `/platform` per il SUPERADMIN.
 - Elenchi con ricerca istantanea, ordinamento e paginazione lato server; la riga modificata resta evidenziata dopo il salvataggio.
 - Form in dialog (desktop) / pagina intera (mobile); campi obbligatori evidenziati in rosso in caso di errore.
 - Badge compleanni nella barra superiore.
@@ -434,7 +438,7 @@ Non vengono migrati: ogni attività parte da zero e, per provare l'applicazione,
 4b. ✅ **Codice in inglese e traduzioni**: nomi, schema del database e API in inglese; interfaccia e messaggi del backend tradotti in italiano (§2).
 4c. ✅ **Dati demo**: pulsante "Importa dati demo" nella Home dell'ADMIN per un'attività vuota; "Ripristina dati demo" con `DEMO_RESET=true` (§8).
 4d. ✅ **Impostazioni, prima parte**: pagina Impostazioni dell'ADMIN con le soglie di magazzino (§6.9).
-5. Vendite.
+5. ✅ **Vendite**: carrello con sconto o prezzo finale per riga, scarico e ripristino della giacenza, elenco con filtri, dettaglio e annullamento; dalla scheda cliente "Nuova vendita" e "Vendite"; 40 vendite nei dati demo.
 6. Staff e agenda.
 7. Impostazioni (aspetto, SMTP, agenda) ed email.
 8. Statistiche.
